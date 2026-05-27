@@ -2,6 +2,7 @@ import 'package:boilerplate/data/sharedpref/constants/preferences.dart';
 import 'package:boilerplate/di/service_locator.dart';
 import 'package:boilerplate/presentation/home/store/language/language_store.dart';
 import 'package:boilerplate/presentation/home/store/theme/theme_store.dart';
+import 'package:boilerplate/presentation/home/store/konversi_store.dart';
 import 'package:boilerplate/presentation/post/post_list.dart';
 import 'package:boilerplate/utils/locale/app_localization.dart';
 import 'package:boilerplate/utils/routes/routes.dart';
@@ -15,22 +16,114 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  //stores:---------------------------------------------------------------------
   final ThemeStore _themeStore = getIt<ThemeStore>();
   final LanguageStore _languageStore = getIt<LanguageStore>();
+  final KonversiStore _konversiStore = KonversiStore();
+  final TextEditingController _controller = TextEditingController();
+
+  int _selectedIndex = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: _buildAppBar(),
-      body: PostListScreen(),
+      body: _selectedIndex == 0 ? PostListScreen() : _buildKonversiSuhu(),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.list),
+            label: 'Posts',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.thermostat),
+            label: 'Konversi Suhu',
+          ),
+        ],
+      ),
     );
   }
 
-  // app bar methods:-----------------------------------------------------------
+  Widget _buildKonversiSuhu() {
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          const SizedBox(height: 20),
+          TextField(
+            controller: _controller,
+            keyboardType: const TextInputType.numberWithOptions(
+              signed: true,
+              decimal: true,
+            ),
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              hintText: 'Masukkan suhu dalam Celsius',
+              labelText: 'Suhu (°C)',
+              prefixIcon: Icon(Icons.thermostat),
+            ),
+            onChanged: (value) => _konversiStore.setInput(value),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              ElevatedButton(
+                onPressed: () => _konversiStore.konversiKeFahrenheit(),
+                child: const Text('°F'),
+              ),
+              ElevatedButton(
+                onPressed: () => _konversiStore.konversiKeKelvin(),
+                child: const Text('K'),
+              ),
+              ElevatedButton(
+                onPressed: () => _konversiStore.konversiKeReamur(),
+                child: const Text('°R'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 30),
+          Observer(
+            builder: (_) => Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 12,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.lightGreen,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                _konversiStore.satuanHasil.isEmpty
+                    ? 'Hasil : -'
+                    : 'Hasil : ${_konversiStore.hasil} ${_konversiStore.satuanHasil}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      title: Text(AppLocalizations.of(context).translate('home_tv_posts')),
+      title: Text(
+        _selectedIndex == 0
+            ? AppLocalizations.of(context).translate('home_tv_posts')
+            : 'Konversi Suhu',
+      ),
       actions: _buildActions(context),
     );
   }
@@ -66,9 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Navigator.of(context).pushReplacementNamed(Routes.login);
         });
       },
-      icon: Icon(
-        Icons.power_settings_new,
-      ),
+      icon: const Icon(Icons.power_settings_new),
     );
   }
 
@@ -77,9 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onPressed: () {
         _buildLanguageDialog();
       },
-      icon: Icon(
-        Icons.language,
-      ),
+      icon: const Icon(Icons.language),
     );
   }
 
@@ -87,22 +176,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _showDialog<String>(
       context: context,
       child: AlertDialog(
-        // borderRadius: 5.0,
-        // enableFullWidth: true,
-
         title: Text(
           AppLocalizations.of(context).translate('home_tv_choose_language'),
         ),
-        // headerColor: Theme.of(context).primaryColor,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        // closeButtonColor: Colors.white,
-        // enableCloseButton: true,
-        // enableBackButton: false,
-        // onCloseButtonClicked: () {
-        //   Navigator.of(context).pop();
-        // },
         actions: _languageStore.supportedLanguages
-            // children: _languageStore.supportedLanguages
             .map(
               (object) => ListTile(
                 dense: true,
@@ -119,7 +197,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
-                  // change user language based on selected locale
                   _languageStore.changeLanguage(object.locale);
                 },
               ),
@@ -133,8 +210,6 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog<T>(
       context: context,
       builder: (BuildContext context) => child,
-    ).then<void>((T? value) {
-      // The value passed to Navigator.pop() or null.
-    });
+    ).then<void>((T? value) {});
   }
 }
